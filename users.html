@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quản lý người dùng</title>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    padding: 20px;
+}
+
+h2 {
+    margin-bottom: 10px;
+}
+
+button {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.btn-add {
+    background: #28a745;
+    color: white;
+    margin-bottom: 10px;
+}
+
+.btn-edit {
+    background: #ffc107;
+}
+
+.btn-del {
+    background: #dc3545;
+    color: white;
+}
+
+table {
+    width: 70%;
+    border-collapse: collapse;
+    background: white;
+}
+
+th {
+    background: #343a40;
+    color: white;
+}
+
+th, td {
+    padding: 10px;
+    border: 1px solid #ddd;
+    text-align: center;
+}
+
+tr:hover {
+    background: #f1f1f1;
+}
+
+#form {
+    margin-top: 20px;
+    background: white;
+    padding: 15px;
+    width: 300px;
+    border-radius: 6px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+input, select {
+    width: 100%;
+    padding: 6px;
+    margin-top: 5px;
+}
+
+#pagination button {
+    margin: 3px;
+    padding: 5px 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Quản lý người dùng</h2>
+
+<button class="btn-add" onclick="showAdd()">➕ Thêm user</button>
+<br><br>
+
+<input id="search" placeholder="🔍 Tìm username..." onkeyup="loadUsers(1)">
+<br><br>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Username</th>
+<th>Role</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="userTable"></tbody>
+</table>
+
+<div id="pagination"></div>
+
+<div id="form" style="display:none;">
+<input type="hidden" id="user_id">
+
+Username:<br>
+<input id="username"><br><br>
+
+Password:<br>
+<input id="password" type="password"><br><br>
+
+Role:<br>
+<select id="role">
+    <option value="1">Admin</option>
+    <option value="2">Nhân viên</option>
+</select><br><br>
+
+<button onclick="save()">💾 Lưu</button>
+</div>
+
+<script>
+let editing = false;
+let currentPage = 1;
+
+function loadUsers(page = 1) {
+    currentPage = page;
+    let search = $("#search").val();
+
+    $.get("/banhang/api/users.php", {
+        search: search,
+        page: page
+    }, function(res) {
+        let data = JSON.parse(res);
+        let html = "";
+
+        data.users.forEach(u => {
+            let roleText = u.role_id == 1 ? "Admin" : "Nhân viên";
+
+            html += `
+            <tr>
+                <td>${u.user_id}</td>
+                <td>${u.username}</td>
+                <td>${roleText}</td>
+                <td>
+                    <button class="btn-edit" onclick="editUser(${u.user_id}, '${u.username}', ${u.role_id})">✏️</button>
+                    <button class="btn-del" onclick="del(${u.user_id})">🗑️</button>
+                </td>
+            </tr>`;
+        });
+
+        $("#userTable").html(html);
+        renderPagination(data.total, data.limit);
+    });
+}
+
+function renderPagination(total, limit) {
+    let pages = Math.ceil(total / limit);
+    let html = "";
+
+    for (let i = 1; i <= pages; i++) {
+        html += `<button onclick="loadUsers(${i})"
+            ${i === currentPage ? "style='font-weight:bold;background:#007bff;color:white'" : ""}>
+            ${i}
+        </button>`;
+    }
+
+    $("#pagination").html(html);
+}
+
+function showAdd() {
+    editing = false;
+    $("#form").show();
+    $("#user_id").val("");
+    $("#username").val("");
+    $("#password").val("");
+    $("#role").val("1");
+}
+
+function editUser(id, username, role) {
+    editing = true;
+    $("#form").show();
+    $("#user_id").val(id);
+    $("#username").val(username);
+    $("#role").val(role);
+    $("#password").val("");
+}
+
+function save() {
+    let url = editing
+        ? "/banhang/api/user_update.php"
+        : "/banhang/api/user_add.php";
+
+    $.post(url, {
+        user_id: $("#user_id").val(),
+        username: $("#username").val(),
+        password: $("#password").val(),
+        role_id: $("#role").val()
+    }, function(res) {
+        if (res.trim() === "success") {
+            alert("Thành công");
+            $("#form").hide();
+            loadUsers(currentPage);
+        } else {
+            alert(res);
+        }
+    });
+}
+
+function del(id) {
+    if (confirm("Xoá user này?")) {
+        $.post("/banhang/api/user_delete.php", { user_id: id }, function(res) {
+            if (res.trim() === "success") loadUsers(currentPage);
+        });
+    }
+}
+
+loadUsers();
+</script>
+
+</body>
+</html>
